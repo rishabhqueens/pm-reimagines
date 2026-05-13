@@ -2,9 +2,30 @@
 
 *A product manager's take on twelve companies, built as working demos — not slides.*
 
-Each entry below is a real product I admire, picked up from the outside, and re-imagined as a working prototype. The goal isn't to ship something better than the team that lives inside the product. It's to think out loud about a problem in their space, then go far enough to *show* the idea instead of pitching it.
+Each entry below is a real product I admire, picked up from the outside, and re-imagined as a working prototype. 
+
+The goal is to demonstrate: 
+1. product intuition 
+2. workflow design
+3. platform strategy
+4. AI-native PM thinking
+
+Most prototypes are intentionally lightweight, but grounded in real operational/product problems across fintech, healthcare, developer platforms, logistics, CX automation, mobility, learning systems, and enterprise SaaS.
+It's to think out loud about a problem in their space, then go far enough to *show* the idea instead of pitching it.
 
 If you're a recruiter or hiring manager, the live demos are the artifact. The repos behind each one carry a short case study — **Problem / Approach / Outcome** — plus the features I built.
+
+# How These Projects Are Built
+
+Every project follows roughly the same process:
+
+1. Experience the actual product and workflows firsthand  
+2. Study onboarding flows, edge cases, reviews, demos, docs, and competitor patterns  
+3. Use social listening, real product demos, and user pain points to identify friction/opportunity areas  
+4. Design workflows and wireframes rapidly using AI-assisted ideation  
+5. Write detailed Claude markdown specs  
+   *(problem → users → workflows → guardrails → UX states)*  
+6. Build interactive prototypes through rapid “vibe-coding” 
 
 ---
 
@@ -27,27 +48,42 @@ If you're a recruiter or hiring manager, the live demos are the artifact. The re
 
 ---
 
-## Featured
+# What These Demos Showcase
 
-### Felix — patient onboarding to personalized care
-[![Felix](screenshots/felix.png)](https://rishabh-felix-demo.vercel.app)
+| PM Capability | Examples Across Projects |
+|---|---|
+| Workflow & Systems Thinking | Relay, Spare, Jobber, Moneris |
+| AI Product Design | Ada, Spare, NPX, Docebo |
+| Marketplace / Platform Thinking | Priceline, Benevity, Jane |
+| Operational UX | Jane, Jobber, Relay |
+| Developer Experience (DX) | Moneris |
+| Data & Decision Intelligence | NPX, Relay, Jobber |
+| Growth & Conversion Thinking | Felix, Priceline |
+| Enterprise Configuration Design | Venn, Ada, Spare |
+| Information Architecture | Jane, Docebo |
+| Financial Systems & Controls | Relay, Venn |
+| Scenario Planning / Simulation | NPX, Ada, Spare |
 
-Telehealth onboarding usually feels like a sales page in a doctor's lab coat. This demo turns intake into a guided journey that resolves to a real treatment-plan dashboard. [Read the case study →](https://github.com/rishabhqueens/felix-telehealth-demo)
+---
 
-### Relay — profit-first SMB banking
-[![Relay](screenshots/relay.png)](https://rishabh-relay-demo.vercel.app/home)
+# The Portfolio
 
-Small-business owners can't see where margin leaks. This dashboard puts the profit metric and cost drivers above the transaction list — and ties them to working auto-transfer rules. [Read the case study →](https://github.com/rishabhqueens/relay-banking-demo)
+| # | Demo | Industry | Unique Mechanic | Live | Source |
+|---|---|---|---|---|---|
+| 1 | **Felix** | Telehealth (Canada) | Adaptive intake → personalized treatment dashboard | [Live ↗](https://rishabh-felix-demo.vercel.app) | [Repo](https://github.com/rishabhqueens/felix-telehealth-demo) |
+| 2 | **Jane** | EHR / Clinic Ops (Canada) | Clinic operations + embedded staff training | [Live ↗](https://jane-demo-rishi.vercel.app) | [Repo](https://github.com/rishabhqueens/jane-demo-rishi) |
+| 3 | **Benevity** | Workplace Giving | Program-fit matching layer in front of the grants queue | [Live ↗](https://benevity-rishabh-demo.vercel.app) | [Repo](https://github.com/rishabhqueens/benevity-grants-demo) |
+| 4 | **Relay** | SMB Business Banking | Profit-first dashboard + auto-transfer rules | [Live ↗](https://rishabh-relay-demo.vercel.app/home) | [Repo](https://github.com/rishabhqueens/relay-banking-demo) |
+| 5 | **Moneris** | Payments (Canada) | Developer portal that teaches before it documents | [Live ↗](https://rishabh-moneris-portal.vercel.app) | [Repo](https://github.com/rishabhqueens/moneris-developer-portal-demo) |
+| 6 | **NPX** | Nuclear / Energy (Canada) | Goal-first scenario intelligence studio | [Live ↗](https://rishabh-npx-ai.vercel.app) | [Repo](https://github.com/rishabhqueens/npx-scenario-studio-demo) |
+| 7 | **Jobber** | Field-Service CRM | Advanced invoicing + global discount-rules engine | [Live ↗](https://jobber-demo-six.vercel.app) | [Repo](https://github.com/rishabhqueens/jobber-demo) |
+| 8 | **Docebo (365Talents)** | Talent / L&D | Skills-first internal mobility with dual-mode UX | [Live ↗](https://rishabh-skills-demo.vercel.app) | [Repo](https://github.com/rishabhqueens/365talents-skills-demo) |
+| 9 | **Spare** | Transit / On-Demand Mobility | AI case triage tuned to transit operations | [Live ↗](https://spare-resolve-rishabh.vercel.app) | [Repo](https://github.com/rishabhqueens/spare-resolve-demo) |
+| 10 | **Ada** | CX Automation | Admin cockpit behind the chat bubble | [Live ↗](https://rishabh-ada-platform.vercel.app) | [Repo](https://github.com/rishabhqueens/ada-platform-demo) |
+| 11 | **Priceline** | Online Travel | Confidence-driven booking (Penny AI + live reviews) | [Live ↗](https://priceline-clone-rosy.vercel.app) | [Repo](https://github.com/rishabhqueens/priceline-booking-demo) |
+| 12 | **Venn** | Payments (Canada) | Merchant payments product surface *(showcase only)* | [Live ↗](https://venn-rishabh.vercel.app) | [Repo](https://github.com/rishabhqueens/venn-payments-demo) |
 
-### NPX — scenario intelligence studio
-[![NPX](screenshots/npx.png)](https://rishabh-npx-ai.vercel.app)
 
-Capacity planning in nuclear / energy lives in spreadsheets. This studio puts the objective first, then filters data sources and models against it — and explains the result in plain language. [Read the case study →](https://github.com/rishabhqueens/npx-scenario-studio-demo)
-
-### Ada — the admin cockpit behind CX automation
-[![Ada](screenshots/ada.png)](https://rishabh-ada-platform.vercel.app)
-
-Most AI-customer-service demos show the chat bubble. This one shows the part the enterprise team actually operates — knowledge base, playbooks, channels, testing, and analytics. [Read the case study →](https://github.com/rishabhqueens/ada-platform-demo)
 
 ---
 
