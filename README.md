@@ -24,7 +24,8 @@ Every project follows roughly the same process:
 4. Design workflows and wireframes rapidly using AI-assisted ideation  
 5. Write detailed Claude markdown specs  
    *(problem → users → workflows → guardrails → UX states)*  
-6. Build interactive prototypes through rapid “vibe-coding” 
+6. Build interactive prototypes through rapid “vibe-coding”
+7. Deploy on vercel for public access
 
 ---
 
