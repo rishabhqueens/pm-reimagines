@@ -1,4 +1,4 @@
-# PM Reimagines
+# PM Re-imagines 
 
 My take as a seasoned *product manager* on some market-known companies or products. All of these were built as working demos as part of some job application to the firms. None of the projects represent or should be seen as the real brand voice or product voice.
 
