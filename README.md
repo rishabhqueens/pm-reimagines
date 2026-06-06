@@ -47,8 +47,14 @@ Every project follows roughly the same process:
 | 10 | **Ada** | CX Automation | Playbook Test Lab to A/B test automation flows | [Live ↗](https://rishabh-ada-platform.vercel.app) | [Repo](https://github.com/rishabhqueens/ada-platform-demo) |
 | 11 | **Priceline** | Travel | Confidence-driven booking (Smart filters + live reviews) | [Live ↗](https://priceline-clone-rosy.vercel.app) | [Repo](https://github.com/rishabhqueens/priceline-booking-demo) |
 | 12 | **Venn** | Fintech / Business Banking | Internal Approval Policy Maker + Smart investing features | [Live ↗](https://venn-rishabh.vercel.app) | [Repo](https://github.com/rishabhqueens/venn-payments-demo) |
+| 13 | **Docebo** | Talent / L&D (TAM Ops) | ⚙️ *n8n workflow + GPT‑4o agent* — TAM Pre-Call Intelligence (automated account health briefing) | [Live ↗](https://tam-vercel.vercel.app) | [Folder](docebo-tam-precall) |
 
-
+> ### ⚙️ A note on #13 — Docebo TAM Pre-Call Intelligence
+> Unlike the other entries (which reimagine a product's **front end**), this one is primarily a
+> **workflow-automation + AI project**. The web page is only the trigger and report viewer; the substance is
+> an **n8n workflow** that scrapes account data across APIs, computes benchmarked metrics, and wraps
+> **OpenAI GPT‑4o** to synthesise a pre-call briefing. Full write-up and importable workflow in the
+> [project folder ↗](docebo-tam-precall).
 
 ---
 
