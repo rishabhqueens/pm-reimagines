@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Docebo · TAM Pre-Call Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F6F8FA; --surface: #FFFFFF; --surface2: #F6F8FA; --border: #E4E6E5;
+    --accent: #0068D9; --accent-dark: #0052AD; --accent-tint: #EAF2FD; --navy: #0B1B3F;
+    --text: #212721; --muted: #707070;
+    --danger: #B42318; --danger-bg: #FDECEC; --warning: #B25E09; --warning-bg: #FFF6E6;
+    --success: #1E7A46; --success-bg: #EAF5EC;
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  .page-wrap { max-width: 980px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* Hero */
+  .hero {
+    position: relative; border-radius: 0 0 20px 20px; overflow: hidden;
+    background-color: var(--navy);
+    background-image: linear-gradient(120deg, rgba(11,27,63,0.88), rgba(11,27,63,0.45)), url('assets/hero-neon.webp');
+    background-size: cover; background-position: center;
+    padding: 40px 36px 44px; margin-bottom: 28px; color: #fff;
+  }
+  .hero-inner { display: grid; grid-template-columns: 1.5fr 1fr; gap: 28px; align-items: center; }
+  .hero-shot { width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 10px 34px rgba(0,0,0,0.4); display: block; }
+  .hero .brand { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+  .hero h1 { font-size: clamp(28px, 4.5vw, 44px); font-weight: 800; letter-spacing: -0.02em; margin: 14px 0 8px; line-height: 1.1; }
+  .hero h1 span { color: #7FB4FF; }
+  .hero p { font-size: 15px; color: #C9D4E8; max-width: 640px; line-height: 1.6; }
+
+  /* How it works */
+  .how { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); background: var(--surface); }
+  .how-head { background: var(--navy); color: #fff; font-size: 15px; font-weight: 800; letter-spacing: .12em; padding: 14px 20px; display: flex; align-items: center; gap: 12px; }
+  .how-head .how-gear { color: #7FB4FF; font-size: 18px; }
+  .how-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .how-card { padding: 20px 18px; border-right: 1px solid var(--border); }
+  .how-card:last-child { border-right: none; }
+  .how-card.a { background: var(--accent-tint); }
+  .how-card.b { background: #F3F4F6; }
+  .how-card .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+  .how-card .ic { font-size: 26px; margin-bottom: 8px; }
+  .how-card .t { font-size: 15px; font-weight: 700; color: var(--text); margin-bottom: 6px; line-height: 1.25; }
+  .how-card .d { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  /* Workflow reveal */
+  details.wf { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; box-shadow: 0 1px 2px rgba(0,0,0,.04); overflow: hidden; }
+  details.wf > summary { list-style: none; cursor: pointer; padding: 16px 20px; font-weight: 600; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  details.wf > summary::-webkit-details-marker { display: none; }
+  details.wf > summary::after { content: '▸'; margin-left: auto; color: var(--muted); }
+  details.wf[open] > summary::after { content: '▾'; }
+  .wf-body { padding: 0 20px 20px; }
+  .wf-grid { display: grid; grid-template-columns: 1fr 240px; gap: 18px; align-items: center; }
+  .wf-flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .wf-node { background: var(--accent-tint); border: 1px solid #bcd6f6; color: var(--accent-dark); font-size: 12px; font-weight: 600; padding: 7px 11px; border-radius: 8px; white-space: nowrap; }
+  .wf-node.ai { background: #EEE9FF; border-color: #cfc2f5; color: #5B3FB0; }
+  .wf-node.out { background: var(--success-bg); border-color: #Bfe3cb; color: var(--success); }
+  .wf-arrow { color: var(--muted); font-weight: 700; }
+  .wf-side img { width: 100%; border-radius: 10px; display: block; }
+  .wf-link { display: inline-block; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+  .wf-link:hover { text-decoration: underline; }
+  .wf-text { font-size: 14px; color: var(--text); line-height: 1.6; margin-bottom: 14px; }
+  .wf-shot { width: 100%; border: 1px solid var(--border); border-radius: 10px; display: block; }
+
+  /* Sections */
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .section-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .section-icon { width: 30px; height: 30px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 15px; background: var(--accent-tint); flex-shrink: 0; }
+  .section-title { font-size: 13px; font-weight: 700; letter-spacing: 0.04em; color: var(--accent); text-transform: uppercase; }
+  .section-sub { font-size: 13px; color: var(--muted); margin: -8px 0 16px; }
+
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .field label .opt { color: #9098A0; font-weight: 400; }
+  .field input, .field select {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+    font-family: var(--font); font-size: 14px; padding: 11px 13px; outline: none; width: 100%;
+    transition: border-color .15s, box-shadow .15s; -webkit-appearance: none; appearance: none;
+  }
+  .field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23707070' d='M6 8L0 0h12z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 13px center; padding-right: 34px; }
+  .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,104,217,0.12); }
+
+  .pill-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 13px; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: all .15s; font-weight: 500; }
+  .pill:hover { border-color: var(--accent); color: var(--accent); }
+  .pill.active { border-color: var(--accent); color: #fff; background: var(--accent); }
+
+  .objectives-list { display: flex; flex-direction: column; gap: 8px; }
+  .obj-row { display: grid; grid-template-columns: 24px 1fr 96px 116px 32px; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; transition: all .15s; }
+  .obj-row.disabled { opacity: 0.45; }
+  .obj-row:has(.obj-check:checked) { border-color: var(--accent); background: var(--accent-tint); }
+  .obj-check { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; }
+  .obj-label { font-size: 14px; font-weight: 500; color: var(--text); cursor: pointer; user-select: none; }
+  .obj-label small { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .obj-target { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 13px; padding: 7px 8px; width: 100%; outline: none; text-align: center; }
+  .obj-target:disabled { opacity: 0.4; }
+  .dir-btn { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; border-radius: 7px; padding: 7px 8px; cursor: pointer; border: 1px solid; width: 100%; font-weight: 500; background: var(--surface); }
+  .dir-btn:disabled { opacity: 0.4; }
+  .dir-up { color: var(--success); border-color: #Bfe3cb; }
+  .dir-down { color: var(--danger); border-color: #f3c9c4; }
+  .remove-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 16px; border-radius: 6px; padding: 4px; }
+  .remove-btn:hover { color: var(--danger); background: var(--danger-bg); }
+  .add-obj-btn { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--accent); border: 1px dashed #a9c9ef; background: var(--accent-tint); border-radius: 10px; padding: 11px; cursor: pointer; width: 100%; margin-top: 8px; font-weight: 500; }
+
+  .threshold-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .threshold-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .threshold-label { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .threshold-input-wrap { display: flex; align-items: center; gap: 6px; }
+  .threshold-input { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 16px; font-weight: 600; padding: 7px 10px; width: 72px; outline: none; text-align: center; }
+
+  .submit-btn { width: 100%; padding: 15px; background: var(--accent); color: #fff; font-family: var(--font); font-size: 15px; font-weight: 600; border: none; border-radius: 10px; cursor: pointer; transition: background .15s, transform .1s; }
+  .submit-btn:hover { background: var(--accent-dark); }
+  .submit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .status-msg { margin-top: 14px; padding: 12px 16px; border-radius: 8px; font-size: 14px; display: none; }
+  .status-msg.success { background: var(--success-bg); border: 1px solid #Bfe3cb; color: var(--success); display: block; }
+  .status-msg.error { background: var(--danger-bg); border: 1px solid #f3c9c4; color: var(--danger); display: block; }
+  .status-msg.loading { background: var(--accent-tint); border: 1px solid #a9c9ef; color: var(--accent); display: block; }
+
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 24px; }
+  .foot img { height: 20px; vertical-align: middle; opacity: .8; }
+
+  /* ---------- Results report ---------- */
+  .r-back { background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-size: 13px; padding: 8px 14px; border-radius: 8px; cursor: pointer; margin: 24px 0 16px; font-weight: 500; }
+  .r-back:hover { color: var(--accent); border-color: var(--accent); }
+  .r-title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .r-sub { font-size: 14px; color: var(--muted); margin-top: 4px; }
+  .report-layout { display: grid; grid-template-columns: 220px 1fr; gap: 18px; margin-top: 20px; }
+  .tabnav { display: flex; flex-direction: column; gap: 4px; position: sticky; top: 16px; align-self: start; }
+  .tabnav button { text-align: left; background: none; border: none; border-left: 3px solid transparent; padding: 10px 14px; font-family: var(--font); font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer; border-radius: 0 6px 6px 0; }
+  .tabnav button:hover { background: var(--surface); color: var(--text); }
+  .tabnav button.active { background: var(--accent-tint); color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+  .tabpanel { min-width: 0; }
+  .tabpanel.hidden { display: none; }
+
+  .r-banner { padding: 14px 18px; border-radius: 10px; font-size: 15px; font-weight: 600; border: 1px solid; margin-bottom: 16px; }
+  .r-banner.r-crit { background: var(--danger-bg); border-color: #f3c9c4; color: var(--danger); }
+  .r-banner.r-warn { background: var(--warning-bg); border-color: #f4dca8; color: var(--warning); }
+  .r-banner.r-ok { background: var(--success-bg); border-color: #Bfe3cb; color: var(--success); }
+  .sum-list { list-style: none; margin: 4px 0 0; padding: 0; }
+  .sum-list li { position: relative; padding: 13px 16px 13px 40px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; font-size: 15px; line-height: 1.5; color: var(--text); background: var(--surface); }
+  .sum-list li::before { content: ''; position: absolute; left: 16px; top: 19px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .r-exec { font-size: 15px; line-height: 1.7; color: var(--text); margin-bottom: 12px; }
+
+  .kv { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .kv td { padding: 11px 8px; border-bottom: 1px solid var(--border); }
+  .kv td:first-child { color: var(--muted); width: 42%; }
+  .kv td:last-child { color: var(--text); font-weight: 500; }
+
+  .race { margin-bottom: 16px; }
+  .race-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .race-name { font-size: 14px; font-weight: 600; }
+  .race-val { font-size: 13px; color: var(--muted); }
+  .bar { height: 12px; background: #EDEFF2; border-radius: 99px; overflow: hidden; position: relative; }
+  .bar > span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+  .bar.on > span { background: var(--success); }
+  .bar.off > span { background: var(--danger); }
+  .pct-to-goal { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .obj-card { border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 12px; background: var(--surface); }
+  .obj-card.off { border-left: 4px solid var(--danger); }
+  .obj-card.on { border-left: 4px solid var(--success); }
+  .obj-card.nodata { border-left: 4px solid var(--muted); }
+  .obj-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .obj-metric { font-size: 16px; font-weight: 700; }
+  .status-pill { font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; }
+  .status-pill.off { background: var(--danger-bg); color: var(--danger); }
+  .status-pill.on { background: var(--success-bg); color: var(--success); }
+  .status-pill.nodata { background: #eef0f2; color: var(--muted); }
+  .obj-big { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin: 8px 0 2px; }
+  .obj-big .tgt { font-size: 14px; font-weight: 500; color: var(--muted); }
+  .bench-row { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); margin: 8px 0; }
+  .bench-row b.pos { color: var(--success); } .bench-row b.neg { color: var(--danger); }
+  .obj-tp { font-size: 14px; color: var(--text); line-height: 1.6; margin: 10px 0 4px; }
+  .obj-comm { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  details.drill { margin-top: 8px; }
+  details.drill summary { font-size: 12px; color: var(--accent); cursor: pointer; font-weight: 600; list-style: none; }
+  details.drill summary::-webkit-details-marker { display: none; }
+  details.drill summary::before { content: '▸ '; } details.drill[open] summary::before { content: '▾ '; }
+  details.drill .drill-body { font-size: 13px; color: var(--muted); line-height: 1.6; padding: 8px 0 2px; }
+  details.drill ul { margin: 4px 0 0 18px; }
+
+  .r-flag { background: var(--danger-bg); border-left: 3px solid var(--danger); border-radius: 6px; padding: 11px 13px; margin-bottom: 9px; }
+  .r-flag.sev-2 { background: var(--warning-bg); border-left-color: var(--warning); }
+  .r-flag-top { display: flex; justify-content: space-between; gap: 8px; } .r-flag-top strong { font-size: 14px; }
+  .r-sev { font-size: 11px; color: var(--muted); }
+  .r-flag-detail { font-size: 13px; color: var(--text); margin-top: 3px; line-height: 1.5; }
+  .r-flag-meta { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .r-line { font-size: 14px; color: var(--text); line-height: 1.7; margin-bottom: 8px; }
+  .r-chip { display: inline-block; font-size: 12px; background: var(--accent-tint); color: var(--accent); padding: 3px 10px; border-radius: 99px; margin: 0 5px 5px 0; font-weight: 500; }
+  .r-empty { font-size: 13px; color: var(--muted); }
+  .r-win { background: var(--success-bg); border-left: 3px solid var(--success); border-radius: 6px; padding: 11px 13px; margin-bottom: 9px; }
+  .r-win-meta { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .agenda { margin: 4px 0 0 20px; font-size: 14px; line-height: 1.8; }
+  .branch-table, .legend-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .branch-table th, .branch-table td, .legend-table th, .legend-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .branch-table th, .legend-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .radar-wrap { max-width: 460px; margin: 0 auto; }
+
+  @media (max-width: 720px) {
+    .hero-inner { grid-template-columns: 1fr; }
+    .hero-shot { display: none; }
+    .how-grid { grid-template-columns: 1fr 1fr; }
+    .how-card { border-right: none; border-bottom: 1px solid var(--border); }
+    .field-grid, .threshold-grid { grid-template-columns: 1fr; }
+    .wf-grid { grid-template-columns: 1fr; }
+    .report-layout { grid-template-columns: 1fr; }
+    .tabnav { flex-direction: row; overflow-x: auto; position: static; }
+    .tabnav button { border-left: none; border-bottom: 3px solid transparent; white-space: nowrap; }
+    .tabnav button.active { border-left: none; border-bottom-color: var(--accent); }
+    .obj-row { grid-template-columns: 22px 1fr 76px 104px 28px; }
+  }
+</style>
+</head>
+<body>
+<div id="form-view">
+  <div class="page-wrap" style="padding-top:0">
+
+    <div class="hero">
+      <div class="hero-inner">
+        <div class="hero-text">
+          <div class="brand">docebo</div>
+          <h1>TAM <span>Pre-Call Intelligence</span></h1>
+          <p>Run a fast health analysis on your assigned accounts via internal API scraping — built for the moments before you jump on a client call and need the story at a glance.</p>
+        </div>
+        <img class="hero-shot" src="assets/product.webp" alt="" onerror="this.style.display='none'">
+      </div>
+    </div>
+
+    <div class="how">
+      <div class="how-head"><span class="how-gear">⚙</span> HOW IT WORKS</div>
+      <div class="how-grid">
+        <div class="how-card a"><div class="num">1</div><div class="ic">👤</div><div class="t">Choose the TAM</div><div class="d">Pick the Technical Account Manager — their assigned accounts load automatically.</div></div>
+        <div class="how-card b"><div class="num">2</div><div class="ic">🏢</div><div class="t">Choose an assigned account</div><div class="d">Select one of that TAM's assigned accounts to analyse.</div></div>
+        <div class="how-card a"><div class="num">3</div><div class="ic">🔑</div><div class="t">Plug in required APIs</div><div class="d">Docebo + support APIs for live scraping. <strong>Not needed for this mock site — leave blank.</strong></div></div>
+        <div class="how-card b"><div class="num">4</div><div class="ic">🤖</div><div class="t">Run Intelligence Analysis</div><div class="d">A mock-API data pull feeds an n8n workflow; an OpenAI (GPT‑4o) agent wrapper synthesises the results into your briefing.</div></div>
+      </div>
+    </div>
+
+    <div class="page-wrap" style="padding:0;max-width:100%">
+    <details class="wf">
+      <summary>⚙ View the n8n agentic AI workflow behind this</summary>
+      <div class="wf-body">
+        <p class="wf-text">This page hands off to an <strong>n8n</strong> workflow: it pulls the account's mock Docebo + support data, computes the metrics, red flags and benchmarks, then an <strong>OpenAI (GPT‑4o)</strong> agent step synthesises it all into the briefing you read here.</p>
+        <img class="wf-shot" src="assets/workflow.png" alt="n8n workflow canvas" onerror="this.style.display='none'; var f=document.getElementById('wf-fallback'); if(f) f.style.display='flex';">
+        <div class="wf-flow" id="wf-fallback" style="display:none">
+          <span class="wf-node">Webhook</span><span class="wf-arrow">→</span>
+          <span class="wf-node">Parse payload</span><span class="wf-arrow">→</span>
+          <span class="wf-node">B1 · Metrics</span><span class="wf-arrow">→</span>
+          <span class="wf-node">B2 · Red alerts</span><span class="wf-arrow">→</span>
+          <span class="wf-node ai">B3 · Support sentiment (GPT‑4o)</span><span class="wf-arrow">→</span>
+          <span class="wf-node">B4 · Wins</span><span class="wf-arrow">→</span>
+          <span class="wf-node">Merge</span><span class="wf-arrow">→</span>
+          <span class="wf-node">Scorecard</span><span class="wf-arrow">→</span>
+          <span class="wf-node ai">GPT‑4o synthesis</span><span class="wf-arrow">→</span>
+          <span class="wf-node out">Dashboard JSON</span><span class="wf-arrow">+</span>
+          <span class="wf-node out">Email report</span>
+        </div>
+        <a class="wf-link" href="https://n8n.rishabhqueens.me/home/workflows" target="_blank" rel="noopener">Open the live workflow in n8n ↗</a>
+      </div>
+    </details>
+    </div>
+
+    <div class="page-wrap" style="padding:0;max-width:100%">
+
+    <!-- Step 1 & 2 -->
+    <div class="section">
+      <div class="section-head"><div class="section-icon">🏢</div><span class="section-title">Select from Assigned Accounts</span></div>
+      <div class="field-grid">
+        <div class="field"><label>Technical Account Manager (you)</label><select id="tam-select"></select></div>
+        <div class="field"><label>Account / Company</label><select id="company-select"></select></div>
+        <div class="field">
+          <label>Lookback window</label>
+          <div class="pill-group" id="lookback-pills">
+            <div class="pill" data-val="30">30d</div><div class="pill active" data-val="60">60d</div>
+            <div class="pill" data-val="90">90d</div><div class="pill" data-val="180">180d</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Objectives -->
+    <div class="section">
+      <div class="section-head"><div class="section-icon">🎯</div><span class="section-title">Business objective of assigned account (that we know of)</span></div>
+      <div class="section-sub">Tick the goals this account cares about, set a target %, and the direction. The analysis races each one against current engagement.</div>
+      <div class="objectives-list" id="obj-list"></div>
+      <button class="add-obj-btn" onclick="addCustomObjective()">+ add custom objective</button>
+    </div>
+
+    <!-- Thresholds -->
+    <div class="section">
+      <div class="section-head"><div class="section-icon">🚨</div><span class="section-title">Set Any Alert Thresholds for Analysis</span></div>
+      <div class="threshold-grid">
+        <div class="threshold-card"><div class="threshold-label">Seat utilisation<br>red flag below</div><div class="threshold-input-wrap"><input type="number" class="threshold-input" id="thresh-seats" value="60" min="0" max="100"><span class="threshold-unit">%</span></div></div>
+        <div class="threshold-card"><div class="threshold-label">Completion rate<br>red flag below</div><div class="threshold-input-wrap"><input type="number" class="threshold-input" id="thresh-completion" value="50" min="0" max="100"><span class="threshold-unit">%</span></div></div>
+        <div class="threshold-card"><div class="threshold-label">API error rate<br>red flag above</div><div class="threshold-input-wrap"><input type="number" class="threshold-input" id="thresh-api" value="5" min="0" max="100"><span class="threshold-unit">%</span></div></div>
+      </div>
+    </div>
+
+    <!-- Step 3: APIs -->
+    <div class="section">
+      <div class="section-head"><div class="section-icon">🔑</div><span class="section-title">Docebo Required APIs for Authentication</span></div>
+      <div class="section-sub">Credentials the workflow uses to scrape this account's data (mock values are fine for this demo).</div>
+      <div class="field-grid">
+        <div class="field"><label>TAM API key</label><input type="password" id="api-key" placeholder="tam_••••••••••••"></div>
+        <div class="field"><label>Account domain</label><input type="text" id="subdomain" placeholder="acme.docebosaas.com"></div>
+        <div class="field"><label>Support Tickets central API</label><input type="password" id="support-key" placeholder="zendesk_••••••••"></div>
+        <div class="field"><label>Reporting API <span class="opt">(optional)</span></label><input type="password" id="reporting-key" placeholder="rpt_••••••••"></div>
+        <div class="field"><label>SSO / Identity API <span class="opt">(optional)</span></label><input type="password" id="sso-key" placeholder="sso_••••••••"></div>
+      </div>
+    </div>
+
+    <!-- Step 4: Run -->
+    <div class="section">
+      <div class="section-head"><div class="section-icon">▶️</div><span class="section-title">Run Analysis for Pre-Call Briefing</span></div>
+      <div class="field" style="margin-bottom:14px">
+        <label>Email me a snapshot report <span class="opt">(optional)</span></label>
+        <input type="email" id="report-email" placeholder="name@company.com">
+      </div>
+      <button class="submit-btn" onclick="submitWorkflow()">Run analysis →</button>
+      <div class="status-msg" id="status-msg"></div>
+    </div>
+
+    <div class="foot"><img src="assets/docebo-logo.webp" alt="docebo" onerror="this.style.display='none'"><div>TAM Pre-Call Intelligence · powered by n8n + GPT‑4o</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="results" class="page-wrap" style="display:none"></div>
+
+<script>
+const WEBHOOK_URL = "https://n8n.rishabhqueens.me/webhook/tam-precall-v2";
+
+const TAMS = [
+  { name: "Rishabh Uniyal", accounts: ["Acme Corp","Globex Corporation","Initech"] },
+  { name: "Jonty Misra",    accounts: ["Umbrella Inc","Soylent Industries","Acme Corp"] },
+  { name: "Priya Nair",     accounts: ["Stark Industries","Globex Corporation"] },
+  { name: "Marcus Bennett", accounts: ["Acme Corp","Initech","Umbrella Inc"] },
+  { name: "Sofia Alvarez",  accounts: ["Soylent Industries","Stark Industries","Acme Corp"] }
+];
+
+const METRICS = [
+  { label: "Training completion rate", key: "training_completion_pct", defaultTarget: 50, defaultDir: "increase" },
+  { label: "Seat utilisation", key: "seat_utilisation_pct", defaultTarget: 80, defaultDir: "increase" },
+  { label: "Monthly active users", key: "monthly_active_users_pct", defaultTarget: 70, defaultDir: "increase" },
+  { label: "Course enrolment rate", key: "course_enrolment_pct", defaultTarget: 60, defaultDir: "increase" },
+  { label: "Login frequency", key: "login_frequency_pct", defaultTarget: 65, defaultDir: "increase" },
+  { label: "API error rate", key: "api_error_rate_pct", defaultTarget: 5, defaultDir: "decrease" },
+  { label: "Support ticket volume", key: "support_ticket_volume_pct", defaultTarget: 30, defaultDir: "decrease" },
+  { label: "Onboarding completion", key: "onboarding_completion_pct", defaultTarget: 90, defaultDir: "increase" },
+  { label: "Certification rate", key: "certification_rate_pct", defaultTarget: 75, defaultDir: "increase" },
+  { label: "Time-to-first-login", key: "time_to_first_login_pct", defaultTarget: 20, defaultDir: "decrease" },
+];
+
+let objectives = [];
+let lookback = 60;
+let _radarData = null, _radarDrawn = false;
+
+function init() {
+  const tamSel = document.getElementById('tam-select');
+  TAMS.forEach((t, i) => { const o = document.createElement('option'); o.value = t.name; o.textContent = t.name; if (i === 0) o.selected = true; tamSel.appendChild(o); });
+  tamSel.addEventListener('change', populateCompanies);
+  populateCompanies();
+  METRICS.forEach((m, i) => objectives.push({ id: Date.now() + i, metric: m.label, key: m.key, target: m.defaultTarget, direction: m.defaultDir, enabled: i < 3, isPreset: true }));
+  renderObjectives();
+  document.querySelectorAll('.pill').forEach(p => p.addEventListener('click', () => {
+    document.querySelectorAll('.pill').forEach(x => x.classList.remove('active')); p.classList.add('active'); lookback = parseInt(p.dataset.val);
+  }));
+}
+
+function populateCompanies() {
+  const tam = TAMS.find(t => t.name === document.getElementById('tam-select').value) || TAMS[0];
+  const sel = document.getElementById('company-select'); sel.innerHTML = '';
+  tam.accounts.forEach((c, i) => { const o = document.createElement('option'); o.value = c; o.textContent = c; if (i === 0) o.selected = true; sel.appendChild(o); });
+}
+
+function renderObjectives() {
+  const list = document.getElementById('obj-list'); list.innerHTML = '';
+  objectives.forEach(obj => {
+    const row = document.createElement('div');
+    row.className = 'obj-row' + (obj.enabled ? '' : ' disabled');
+    row.innerHTML = `
+      <input type="checkbox" class="obj-check" ${obj.enabled ? 'checked' : ''} onchange="toggleObj(${obj.id}, this.checked)">
+      <label class="obj-label" onclick="toggleObj(${obj.id}, !${obj.enabled})">${obj.metric}<small>${obj.key}</small></label>
+      <input type="number" class="obj-target" value="${obj.target}" min="0" max="999" ${obj.enabled ? '' : 'disabled'} oninput="updateTarget(${obj.id}, this.value)" placeholder="%">
+      <button class="dir-btn ${obj.direction === 'increase' ? 'dir-up' : 'dir-down'}" ${obj.enabled ? '' : 'disabled'} onclick="toggleDir(${obj.id})">${obj.direction === 'increase' ? '↑ increase' : '↓ decrease'}</button>
+      ${obj.isPreset ? '<span></span>' : `<button class="remove-btn" onclick="removeObj(${obj.id})">✕</button>`}`;
+    list.appendChild(row);
+  });
+}
+function toggleObj(id, val) { const o = objectives.find(o => o.id === id); if (o) { o.enabled = val; renderObjectives(); } }
+function updateTarget(id, val) { const o = objectives.find(o => o.id === id); if (o) o.target = parseInt(val) || 0; }
+function toggleDir(id) { const o = objectives.find(o => o.id === id); if (o) { o.direction = o.direction === 'increase' ? 'decrease' : 'increase'; renderObjectives(); } }
+function removeObj(id) { objectives = objectives.filter(o => o.id !== id); renderObjectives(); }
+function addCustomObjective() {
+  const label = prompt('Metric name (e.g. "Manager NPS score"):'); if (!label) return;
+  const key = label.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_pct';
+  objectives.push({ id: Date.now(), metric: label, key, target: 50, direction: 'increase', enabled: true, isPreset: false });
+  renderObjectives();
+}
+
+function buildPayload() {
+  const activeObjs = objectives.filter(o => o.enabled).map(o => ({ metric: o.metric, key: o.key, target_pct: o.target, direction: o.direction, query_operator: o.direction === 'increase' ? '>=' : '<=' }));
+  return {
+    tam_name: document.getElementById('tam-select').value,
+    client_name: document.getElementById('company-select').value,
+    docebo_subdomain: document.getElementById('subdomain').value,
+    api_key: document.getElementById('api-key').value,
+    support_api_key: document.getElementById('support-key').value,
+    reporting_api: document.getElementById('reporting-key').value,
+    sso_api: document.getElementById('sso-key').value,
+    report_email: document.getElementById('report-email').value || '',
+    lookback_days: lookback,
+    business_objectives: activeObjs,
+    alert_thresholds: {
+      seat_utilisation_red_below: parseInt(document.getElementById('thresh-seats').value) || 60,
+      completion_rate_red_below: parseInt(document.getElementById('thresh-completion').value) || 50,
+      api_error_rate_red_above: parseInt(document.getElementById('thresh-api').value) || 5
+    }
+  };
+}
+
+async function submitWorkflow() {
+  if (!document.getElementById('company-select').value) { showStatus('error', 'Please select an account.'); return; }
+  if (objectives.filter(o => o.enabled).length === 0) { showStatus('error', 'Select at least one business objective.'); return; }
+  showStatus('loading', 'Running the analysis branches… this can take 15–30s while the AI works.');
+  const btn = document.querySelector('.submit-btn'); btn.disabled = true;
+  try {
+    const res = await fetch(WEBHOOK_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(buildPayload()) });
+    if (res.ok) {
+      let data = null; try { data = await res.json(); } catch (_) {}
+      if (Array.isArray(data)) data = data[0];
+      if (data && (data.objectives_scorecard || data.activity_metrics)) renderDashboard(data);
+      else showStatus('success', 'Workflow triggered, but no dashboard payload came back — check the n8n Respond node.');
+    } else showStatus('error', `n8n returned ${res.status}. Make sure the workflow is published on the VPS.`);
+  } catch (e) { showStatus('error', `Could not reach n8n. ${e.message}`); }
+  btn.disabled = false;
+}
+function showStatus(type, msg) { const el = document.getElementById('status-msg'); el.className = 'status-msg ' + type; el.textContent = msg; }
+
+// ---------- Results ----------
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function healthClass(h) { const x = (h || '').toString().toUpperCase(); if (x.indexOf('CRIT') >= 0) return 'r-crit'; if (x.indexOf('AT') >= 0 || x.indexOf('RISK') >= 0) return 'r-warn'; return 'r-ok'; }
+function deltaSpan(delta, direction) { if (delta == null) return '—'; const good = direction === 'increase' ? delta >= 0 : delta <= 0; const sign = delta >= 0 ? '+' + delta : '' + delta; return `<b class="${good ? 'pos' : 'neg'}">${sign}</b>`; }
+
+// Build a scorecard client-side if the workflow didn't return one (old workflow fallback)
+function ensureScorecard(d) {
+  if (Array.isArray(d.objectives_scorecard) && d.objectives_scorecard.length) return d.objectives_scorecard;
+  const m = d.activity_metrics || {};
+  return (d.business_objectives || []).map(o => {
+    const actual = m[o.key];
+    const has = actual != null;
+    const onTrack = !has ? null : (o.direction === 'increase' ? actual >= o.target_pct : actual <= o.target_pct);
+    return { metric: o.metric, key: o.key, actual: has ? actual : null, target: o.target_pct, direction: o.direction,
+      status: onTrack === null ? 'no data' : (onTrack ? 'on track' : 'off track'),
+      provenance: (m.provenance && m.provenance[o.key]) || 'Derived from Docebo activity data.',
+      benchmark_assigned: null, benchmark_company: null, vs_assigned: null, vs_company: null };
+  });
+}
+function ensureRadar(d) {
+  if (Array.isArray(d.engagement_radar) && d.engagement_radar.length) return d.engagement_radar;
+  const m = d.activity_metrics || {};
+  const axes = [["seat_utilisation_pct","Seat utilisation"],["training_completion_pct","Completion"],["monthly_active_users_pct","Monthly active"],["course_enrolment_pct","Enrolment"],["login_frequency_pct","Login frequency"],["certification_rate_pct","Certification"]];
+  return axes.filter(a => m[a[0]] != null).map(a => ({ key: a[0], label: a[1], actual: m[a[0]], company_avg: 0, assigned_avg: 0 }));
+}
+
+function showTab(id, btn) {
+  document.querySelectorAll('.tabpanel').forEach(p => p.classList.add('hidden'));
+  document.querySelectorAll('.tabnav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.remove('hidden');
+  if (btn) btn.classList.add('active');
+  if (id === 'radar' && !_radarDrawn) drawRadar();
+}
+
+function drawRadar() {
+  const cv = document.getElementById('radarCanvas');
+  if (!cv || !window.Chart || !_radarData) return;
+  _radarDrawn = true;
+  new Chart(cv, {
+    type: 'radar',
+    data: { labels: _radarData.map(r => r.label), datasets: [
+      { label: 'This account', data: _radarData.map(r => r.actual), borderColor: '#0068D9', backgroundColor: 'rgba(0,104,217,.15)', borderWidth: 2, pointBackgroundColor: '#0068D9' },
+      { label: 'Company benchmark (account this size)', data: _radarData.map(r => r.company_avg), borderColor: '#9098A0', backgroundColor: 'rgba(144,152,160,.08)', borderWidth: 2, borderDash: [5,4], pointBackgroundColor: '#9098A0' }
+    ]},
+    options: { responsive: true, scales: { r: { min: 0, max: 100, ticks: { stepSize: 20, color: '#9098A0', backdropColor: 'transparent' }, grid: { color: '#E4E6E5' }, angleLines: { color: '#E4E6E5' }, pointLabels: { color: '#212721', font: { size: 12, family: 'Inter' } } } }, plugins: { legend: { position: 'bottom', labels: { color: '#212721', font: { family: 'Inter' } } } } }
+  });
+}
+
+function renderDashboard(d) {
+  const a = d.red_alerts || {}, s = d.support_analysis || {}, w = d.positive_wins || {}, syn = d.synthesis || {};
+  const scorecard = ensureScorecard(d);
+  _radarData = ensureRadar(d); _radarDrawn = false;
+  const perBranch = d.per_branch || (d.activity_metrics || {}).per_branch || [];
+  const ad = d.account_details || { account_name: d.client, tam: d.tam_name, status: 'Active', seats: (d.activity_metrics||{}).total_licensed_seats, active_users: (d.activity_metrics||{}).active_users };
+  const synByKey = {}; (syn.objectives || []).forEach(o => synByKey[o.key] = o);
+  const health = syn.account_health || a.overall_risk || 'HEALTHY';
+
+  // Race bars
+  const race = scorecard.map(o => {
+    let prog = 0;
+    if (o.actual != null) prog = o.direction === 'increase' ? Math.min(100, Math.round(o.actual / (o.target || 1) * 100)) : (o.actual <= o.target ? 100 : Math.max(0, Math.round((o.target || 0) / o.actual * 100)));
+    const cls = o.status === 'on track' ? 'on' : (o.status === 'no data' ? '' : 'off');
+    return `<div class="race"><div class="race-head"><span class="race-name">${esc(o.metric)}</span><span class="race-val">${o.actual != null ? o.actual + '%' : 'N/A'} / target ${esc(o.target)}% (${esc(o.direction)})</span></div>
+      <div class="bar ${cls}"><span style="width:${prog}%"></span></div>
+      <div class="pct-to-goal">${o.actual != null ? prog + '% of the way to goal' : 'no data for this metric'}</div></div>`;
+  }).join('') || '<p class="r-empty">No objectives selected.</p>';
+
+  // Objective deep-dive cards
+  const objCards = scorecard.map(o => {
+    const aj = synByKey[o.key] || {};
+    const cls = o.status === 'on track' ? 'on' : (o.status === 'no data' ? 'nodata' : 'off');
+    const probes = (aj.probe_questions || []).map(q => `<li>${esc(q)}</li>`).join('');
+    const hasBench = o.benchmark_company != null || o.benchmark_assigned != null;
+    return `<div class="obj-card ${cls}">
+      <div class="obj-card-head"><span class="obj-metric">${esc(o.metric)}</span><span class="status-pill ${cls}">${esc(o.status)}</span></div>
+      <div class="obj-big">${o.actual != null ? esc(o.actual) + '%' : 'N/A'} <span class="tgt">/ target ${esc(o.target)}% (${esc(o.direction)})</span></div>
+      ${hasBench ? `<div class="bench-row"><span>vs your accounts ${deltaSpan(o.vs_assigned, o.direction)} <span style="opacity:.7">(${o.benchmark_assigned != null ? o.benchmark_assigned + '%' : '—'})</span></span><span>vs company ${deltaSpan(o.vs_company, o.direction)} <span style="opacity:.7">(${o.benchmark_company != null ? o.benchmark_company + '%' : '—'})</span></span></div>` : ''}
+      ${aj.talking_point ? `<div class="obj-tp">${esc(aj.talking_point)}</div>` : ''}
+      ${aj.benchmark_commentary ? `<div class="obj-comm">${esc(aj.benchmark_commentary)}</div>` : ''}
+      <details class="drill"><summary>How this is calculated</summary><div class="drill-body">${esc(o.provenance)}</div></details>
+      ${probes ? `<details class="drill"><summary>Probe — questions to ask</summary><div class="drill-body"><ul>${probes}</ul></div></details>` : ''}
+    </div>`;
+  }).join('') || '<p class="r-empty">No objectives selected.</p>';
+
+  const branchRows = perBranch.map(b => `<tr><td>${esc(b.branch)}</td><td>${esc(b.active)} / ${esc(b.total)}</td><td>${esc(b.utilisation_pct)}%</td></tr>`).join('');
+  const flags = (a.flags || []).map(f => `<div class="r-flag sev-${f.severity}"><div class="r-flag-top"><strong>${esc(f.flag)}</strong><span class="r-sev">sev ${esc(f.severity)}</span></div><div class="r-flag-detail">${esc(f.detail || '')}</div><div class="r-flag-meta">${esc(f.value)} vs threshold ${esc(f.threshold)}</div></div>`).join('') || '<p class="r-empty">No red flags this period.</p>';
+  const wins = (w.wins || []).map(win => `<div class="r-win"><strong>${esc(win.metric)}</strong><span class="r-win-meta">now ${esc(win.actual)} · target ${esc(win.target)} · exceeded by ${esc(win.exceeded_by)}</span></div>`).join('') || '<p class="r-empty">No targets exceeded yet.</p>';
+  const agenda = (syn.call_agenda || []).map(x => `<li>${esc(x)}</li>`).join('');
+  const issues = (s.top_issue_categories || []).map(i => `<span class="r-chip">${esc(i)}</span>`).join('') || '—';
+  const sent = (s.sentiment_score != null ? s.sentiment_score : 'N/A');
+  const radarLegend = _radarData.map(r => `<tr><td>${esc(r.label)}</td><td>${esc(r.actual)}%</td><td>${r.company_avg ? esc(r.company_avg) + '%' : '—'}</td></tr>`).join('');
+
+  // 5-bullet plain-English summary
+  const _withData = scorecard.filter(o => o.actual != null);
+  const _off = _withData.filter(o => o.status === 'off track');
+  const _on = _withData.filter(o => o.status === 'on track');
+  const _worst = _off.slice().sort((x, y) => Math.abs(y.gap || 0) - Math.abs(x.gap || 0))[0];
+  const _topIssue = (s.top_issue_categories || [])[0];
+  const _healthUp = (health || 'HEALTHY').toString().toUpperCase();
+  const bullets = [];
+  bullets.push(`Account is tagged <strong>${esc(_healthUp)}</strong>${a.alert_count ? ` — ${a.alert_count} active red flag${a.alert_count > 1 ? 's' : ''}` : ''}.`);
+  bullets.push(`Running behind on <strong>${_off.length} of ${_withData.length}</strong> tracked objective${_withData.length === 1 ? '' : 's'}.`);
+  if (_on.length) bullets.push(`Doing well on <strong>${_on.map(o => esc(o.metric)).join(', ')}</strong> — at or above target.`);
+  else if ((w.wins || []).length) bullets.push(`Doing well on <strong>${w.wins.map(x => esc(x.metric)).join(', ')}</strong> — exceeding target.`);
+  else bullets.push(`No selected objectives are at target yet — each needs attention.`);
+  bullets.push(`Support sentiment is <strong>${esc(sent)}/10${s.sentiment_label ? ` (${esc(s.sentiment_label)})` : ''}</strong>${_topIssue ? `; top issue: ${esc(_topIssue)}` : ''}.`);
+  let _focus = _worst ? `lifting <strong>${esc(_worst.metric)}</strong> (${esc(_worst.actual)}% vs ${esc(_worst.target)}% target)` : '';
+  if (_topIssue && s.sentiment_score != null && s.sentiment_score <= 6) _focus += (_focus ? ' and ' : '') + `resolving <strong>${esc(_topIssue)}</strong> tickets`;
+  if (!_focus) _focus = 'maintaining momentum and sharing the wins with the client';
+  bullets.push(`As a TAM, focus on ${_focus}.`);
+  const summaryHtml = bullets.map(b => `<li>${b}</li>`).join('');
+
+  document.getElementById('results').innerHTML = `
+    <button class="r-back" onclick="location.reload()">← Run another briefing</button>
+    <div class="brand" style="color:var(--accent);font-size:20px;font-weight:800">docebo</div>
+    <div class="r-title">${esc(d.client)}</div>
+    <div class="r-sub">${ad.tam ? 'TAM: ' + esc(ad.tam) + ' · ' : ''}Last ${esc(d.lookback_days)} days · generated ${esc((d.triggered_at || '').split('T')[0])}${d.report_email ? ' · emailed to ' + esc(d.report_email) : ''}</div>
+
+    <div class="report-layout">
+      <div class="tabnav">
+        <button class="active" onclick="showTab('glance', this)">Summary</button>
+        <button onclick="showTab('account', this)">Account details</button>
+        <button onclick="showTab('race', this)">Race towards Objectives</button>
+        <button onclick="showTab('radar', this)">Engagement radar</button>
+        <button onclick="showTab('deep', this)">Objectives deep-dive</button>
+        <button onclick="showTab('risks', this)">Risks &amp; support</button>
+      </div>
+      <div>
+        <div class="tabpanel" id="tab-glance">
+          <div class="r-banner ${healthClass(health)}">Account health: ${esc((health || '').toString().toUpperCase())} &nbsp;·&nbsp; ${esc(a.alert_count || 0)} alerts &nbsp;·&nbsp; Sentiment ${esc(sent)}/10</div>
+          <ul class="sum-list">${summaryHtml}</ul>
+        </div>
+
+        <div class="tabpanel hidden" id="tab-account">
+          <div class="section"><div class="section-head"><div class="section-icon">🏢</div><span class="section-title">Account details</span></div>
+            <table class="kv">
+              <tr><td>Account</td><td>${esc(ad.account_name || d.client)}</td></tr>
+              <tr><td>Technical Account Manager</td><td>${esc(ad.tam || '—')}</td></tr>
+              <tr><td>Account rep</td><td>${esc(ad.account_rep || '—')}</td></tr>
+              <tr><td>Status</td><td>${esc(ad.status || 'Active')}</td></tr>
+              <tr><td>Plan</td><td>${esc(ad.plan || '—')}</td></tr>
+              <tr><td>Region</td><td>${esc(ad.region || '—')}</td></tr>
+              <tr><td>Licensed seats</td><td>${esc(ad.seats != null ? ad.seats : '—')}</td></tr>
+              <tr><td>Active users</td><td>${esc(ad.active_users != null ? ad.active_users : '—')}</td></tr>
+              <tr><td>Billing (MRR)</td><td>${esc(ad.billing_mrr || '—')}</td></tr>
+              <tr><td>Contract period</td><td>${esc(ad.contract_start || '—')} → ${esc(ad.contract_end || '—')}</td></tr>
+            </table>
+          </div>
+        </div>
+
+        <div class="tabpanel hidden" id="tab-race">
+          <div class="section"><div class="section-head"><div class="section-icon">🏁</div><span class="section-title">Race towards Objectives</span></div>${race}</div>
+        </div>
+
+        <div class="tabpanel hidden" id="tab-radar">
+          <div class="section"><div class="section-head"><div class="section-icon">📡</div><span class="section-title">Engagement vs company benchmark</span></div>
+            <div class="radar-wrap"><canvas id="radarCanvas"></canvas></div>
+            <table class="legend-table"><thead><tr><th>Metric</th><th>This account</th><th>Company avg</th></tr></thead><tbody>${radarLegend}</tbody></table>
+          </div>
+          <div class="section"><div class="section-head"><div class="section-icon">🔎</div><span class="section-title">Usage by branch</span></div>
+            ${branchRows ? `<table class="branch-table"><thead><tr><th>Branch</th><th>Active / total</th><th>Utilisation</th></tr></thead><tbody>${branchRows}</tbody></table>` : '<p class="r-empty">No drill-down data.</p>'}
+          </div>
+        </div>
+
+        <div class="tabpanel hidden" id="tab-deep">
+          <div class="section"><div class="section-head"><div class="section-icon">🎯</div><span class="section-title">Objectives — provenance, benchmark &amp; probe</span></div>${objCards}</div>
+        </div>
+
+        <div class="tabpanel hidden" id="tab-risks">
+          <div class="section"><div class="section-head"><div class="section-icon">🚨</div><span class="section-title">Red flags</span></div>${flags}</div>
+          <div class="section"><div class="section-head"><div class="section-icon">💬</div><span class="section-title">Support sentiment</span></div>
+            <p class="r-line">Score <strong>${esc(sent)}/10</strong> (${esc(s.sentiment_label || 'N/A')})</p>
+            <p class="r-line">Top issues: ${issues}</p>
+            <p class="r-line"><strong>Recommendation:</strong> ${esc(s.tam_recommendation || 'N/A')}</p>
+          </div>
+          <div class="section"><div class="section-head"><div class="section-icon">🏆</div><span class="section-title">Wins to celebrate</span></div>${wins}</div>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('form-view').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  window.scrollTo(0, 0);
+}
+
+init();
+</script>
+</body>
+</html>

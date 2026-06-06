@@ -1,0 +1,500 @@
+{
+  "name": "TAM Pre-Call Intelligence v2 (tam-precall-v2)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tam-precall-v2",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "1d379ffa-8186-4389-8de8-542ec06e0f26",
+      "name": "Webhook: TAM Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        1152
+      ],
+      "webhookId": "9a3e7c11-7c4f-4b2a-9b1e-2f6d5c8a1b20"
+    },
+    {
+      "parameters": {
+        "jsCode": "const root = $input.first().json;\nconst body = (root && root.body) ? root.body : root;\n\nconst METRIC_KEY_MAP = {\n  'Training completion rate': 'training_completion_pct',\n  'Seat utilisation': 'seat_utilisation_pct',\n  'Monthly active users': 'monthly_active_users_pct',\n  'Course enrolment rate': 'course_enrolment_pct',\n  'Login frequency': 'login_frequency_pct',\n  'API error rate': 'api_error_rate_pct',\n  'Support ticket volume': 'support_ticket_volume_pct',\n  'Onboarding completion': 'onboarding_completion_pct',\n  'Certification rate': 'certification_rate_pct',\n  'Time-to-first-login': 'time_to_first_login_pct'\n};\n\n// The webpage sends business_objectives as a structured array.\nlet objectives = [];\nif (Array.isArray(body.business_objectives)) {\n  objectives = body.business_objectives\n    .filter(o => o && o.metric && o.metric !== 'None')\n    .map(o => {\n      const direction = o.direction || 'increase';\n      const key = o.key || METRIC_KEY_MAP[o.metric] || (o.metric.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '_pct');\n      return {\n        metric: o.metric,\n        key,\n        target_pct: parseFloat(o.target_pct != null ? o.target_pct : o.target) || 50,\n        direction,\n        query_operator: o.query_operator || (direction === 'increase' ? '>=' : '<=')\n      };\n    });\n}\n\nconst thr = body.alert_thresholds || {};\n\nreturn [{ json: {\n  client: {\n    name: body.client_name || 'Acme Corp',\n    docebo_subdomain: body.docebo_subdomain || 'mock',\n    api_key: body.api_key || 'mock-key',\n    support_api_key: body.support_api_key || 'mock-key'\n  },\n  lookback_days: parseInt(body.lookback_days) || 90,\n  business_objectives: objectives,\n  alert_thresholds: {\n    seat_utilisation_red_below: parseFloat(thr.seat_utilisation_red_below) || 60,\n    completion_rate_red_below: parseFloat(thr.completion_rate_red_below) || 50,\n    api_error_rate_red_above: parseFloat(thr.api_error_rate_red_above) || 5\n  },\n  report_email: (body.report_email || '').toString().trim(),\n  tam_name: (body.tam_name || '').toString().trim(),\n  workflow_meta: {\n    triggered_at: new Date().toISOString(),\n    branches: ['activity_metrics', 'red_alerts', 'support_analysis', 'positive_wins']\n  }\n}}];"
+      },
+      "id": "d55c6d12-e4db-47f2-8fc6-c5fd05c1eac3",
+      "name": "Parse & Structure Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $('Parse & Structure Payload').first().json;\nconst lookback = payload.lookback_days || 90;\n\nasync function fetchJson(url) {\n  try {\n    const r = await this.helpers.httpRequest({ method: 'GET', url, json: true });\n    return Array.isArray(r) ? r : [];\n  } catch (e) { return []; }\n}\n\nconst users = await fetchJson.call(this, 'https://6a209182e96c1d13b5879ebf.mockapi.io/users');\nconst enrollments = await fetchJson.call(this, 'https://6a209182e96c1d13b5879ebf.mockapi.io/enrollments');\nconst apiLogs = await fetchJson.call(this, 'https://6a209182e96c1d13b5879ebf.mockapi.io/api-logs');\nconst tickets = await fetchJson.call(this, 'https://6a209182e96c1d13b5879ebf.mockapi.io/tickets');\n\nconst pct = (n, d) => Math.round((n / (d || 1)) * 100);\n\n// ---- users ----\nconst totalUsers = users.length || 1;\nconst activeUsers = users.filter(u => u.status === 'active').length;\nconst mau = users.filter(u => (u.days_since_login != null ? u.days_since_login : 999) <= 30).length;\nconst loggedInWindow = users.filter(u => (u.days_since_login != null ? u.days_since_login : 999) <= lookback).length;\nconst everLoggedIn = users.filter(u => !!u.last_login).length;\nconst fastFirstLogin = users.filter(u => u.status === 'active' && (u.days_since_login != null ? u.days_since_login : 999) <= 14).length;\nconst inactiveLong = users.filter(u => (u.days_since_login != null ? u.days_since_login : 0) > 60).length;\n\n// ---- enrollments ----\nconst totalEnrollments = enrollments.length || 1;\nconst completed = enrollments.filter(e => e.status === 'completed').length;\nconst inProgress = enrollments.filter(e => e.status === 'in_progress').length;\nconst notStarted = enrollments.filter(e => e.status === 'not_started').length;\n\n// ---- api logs ----\nconst totalApiCalls = apiLogs.length || 1;\nconst errorCalls = apiLogs.filter(l => l.error === true).length;\nconst avgResponseMs = Math.round(apiLogs.reduce((s, l) => s + (l.response_ms || 0), 0) / totalApiCalls);\n\n// ---- tickets ----\nconst totalTickets = tickets.length || 1;\nconst openTickets = tickets.filter(t => {\n  const st = (t.status || '').toLowerCase();\n  return st !== 'closed' && st !== 'resolved';\n}).length;\n\n// ---- all 10 selectable metrics ----\nconst metrics = {\n  seat_utilisation_pct: pct(activeUsers, totalUsers),\n  training_completion_pct: pct(completed, totalEnrollments),\n  monthly_active_users_pct: pct(mau, totalUsers),\n  course_enrolment_pct: pct(inProgress + completed, totalEnrollments),\n  login_frequency_pct: pct(loggedInWindow, totalUsers),\n  api_error_rate_pct: pct(errorCalls, totalApiCalls),\n  support_ticket_volume_pct: pct(openTickets, totalTickets),\n  onboarding_completion_pct: pct(everLoggedIn, totalUsers),\n  certification_rate_pct: pct(completed, totalEnrollments),\n  time_to_first_login_pct: pct(fastFirstLogin, totalUsers)\n};\n\n// ---- per-branch drill-down (for the Probe panel) ----\nconst branchMap = {};\nfor (const u of users) {\n  const b = u.branch || 'Unknown';\n  if (!branchMap[b]) branchMap[b] = { total: 0, active: 0 };\n  branchMap[b].total++;\n  if (u.status === 'active') branchMap[b].active++;\n}\nconst perBranch = Object.keys(branchMap).map(b => ({\n  branch: b,\n  total: branchMap[b].total,\n  active: branchMap[b].active,\n  utilisation_pct: pct(branchMap[b].active, branchMap[b].total)\n})).sort((a, b) => b.total - a.total);\n\n// ---- provenance: exact formula with real component numbers ----\nconst provenance = {\n  seat_utilisation_pct: `${activeUsers} active users ÷ ${totalUsers} licensed seats = ${metrics.seat_utilisation_pct}%`,\n  training_completion_pct: `${completed} completed ÷ ${totalEnrollments} enrollments = ${metrics.training_completion_pct}%`,\n  monthly_active_users_pct: `${mau} users logged in ≤30d ÷ ${totalUsers} users = ${metrics.monthly_active_users_pct}%`,\n  course_enrolment_pct: `${inProgress + completed} started (in-progress + completed) ÷ ${totalEnrollments} enrollments = ${metrics.course_enrolment_pct}%`,\n  login_frequency_pct: `${loggedInWindow} users active in last ${lookback}d ÷ ${totalUsers} users = ${metrics.login_frequency_pct}%`,\n  api_error_rate_pct: `${errorCalls} errored calls ÷ ${totalApiCalls} API calls = ${metrics.api_error_rate_pct}%`,\n  support_ticket_volume_pct: `${openTickets} open ÷ ${totalTickets} tickets = ${metrics.support_ticket_volume_pct}%`,\n  onboarding_completion_pct: `${everLoggedIn} users that ever logged in ÷ ${totalUsers} users = ${metrics.onboarding_completion_pct}% (proxy)`,\n  certification_rate_pct: `${completed} completed enrollments ÷ ${totalEnrollments} = ${metrics.certification_rate_pct}% (proxy for certified)`,\n  time_to_first_login_pct: `${fastFirstLogin} active users logged in ≤14d ÷ ${totalUsers} = ${metrics.time_to_first_login_pct}% (proxy)`\n};\n\nreturn [{ json: {\n  section: 'activity_metrics',\n  total_licensed_seats: totalUsers,\n  active_users: activeUsers,\n  total_enrollments: totalEnrollments,\n  completed_enrollments: completed,\n  in_progress_enrollments: inProgress,\n  not_started_enrollments: notStarted,\n  total_api_calls: totalApiCalls,\n  api_error_calls: errorCalls,\n  avg_api_response_ms: avgResponseMs,\n  total_tickets: totalTickets,\n  open_tickets: openTickets,\n  users_inactive_60_plus_days: inactiveLong,\n  lookback_days: lookback,\n  ...metrics,\n  per_branch: perBranch,\n  provenance\n}}];"
+      },
+      "id": "ec875c38-9e15-46f3-ad51-32098b1988d8",
+      "name": "B1: Fetch & Compute Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const metrics = $('B1: Fetch & Compute Metrics').first().json;\nconst payload = $('Parse & Structure Payload').first().json;\nconst t = payload.alert_thresholds;\nconst objectives = payload.business_objectives;\n\nconst flags = [];\n\nif (metrics.seat_utilisation_pct < t.seat_utilisation_red_below) {\n  flags.push({\n    flag: 'Low seat utilisation',\n    severity: metrics.seat_utilisation_pct < 40 ? 3 : 2,\n    value: metrics.seat_utilisation_pct + '%',\n    threshold: t.seat_utilisation_red_below + '%',\n    detail: `Only ${metrics.active_users} of ${metrics.total_licensed_seats} licensed seats are active. ${metrics.users_inactive_60_plus_days} users haven't logged in for 60+ days.`\n  });\n}\n\nif (metrics.training_completion_pct < t.completion_rate_red_below) {\n  flags.push({\n    flag: 'Low training completion rate',\n    severity: metrics.training_completion_pct < 30 ? 3 : 2,\n    value: metrics.training_completion_pct + '%',\n    threshold: t.completion_rate_red_below + '%',\n    detail: `${metrics.not_started_enrollments} enrollments not started, ${metrics.in_progress_enrollments} in progress.`\n  });\n}\n\nif (metrics.api_error_rate_pct > t.api_error_rate_red_above) {\n  flags.push({\n    flag: 'Elevated API error rate',\n    severity: metrics.api_error_rate_pct > 15 ? 3 : 2,\n    value: metrics.api_error_rate_pct + '%',\n    threshold: t.api_error_rate_red_above + '%',\n    detail: `${metrics.api_error_calls} errors in ${metrics.total_api_calls} API calls. Avg response time: ${metrics.avg_api_response_ms}ms.`\n  });\n}\n\nfor (const obj of objectives) {\n  const actual = metrics[obj.key];\n  if (actual === undefined) continue;\n  const missed = obj.direction === 'increase' ? actual < obj.target_pct : actual > obj.target_pct;\n  if (missed) {\n    flags.push({\n      flag: `Business goal off-track: ${obj.metric}`,\n      severity: 2,\n      value: actual + '%',\n      threshold: obj.target_pct + '% (' + obj.direction + ')',\n      detail: `Client set a goal to ${obj.direction} ${obj.metric} to ${obj.target_pct}%. Current: ${actual}%.`\n    });\n  }\n}\n\nconst maxSeverity = flags.length > 0 ? Math.max(...flags.map(f => f.severity)) : 0;\nconst overallRisk = maxSeverity === 3 ? 'critical' : maxSeverity === 2 ? 'at-risk' : 'healthy';\n\nreturn [{ json: {\n  section: 'red_alerts',\n  overall_risk: overallRisk,\n  alert_count: flags.length,\n  flags\n}}];"
+      },
+      "id": "7fc0854f-a3e4-45fc-aa68-9ed6cad45d73",
+      "name": "B2: Compute Red Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://6a209182e96c1d13b5879ebf.mockapi.io/tickets",
+        "options": {}
+      },
+      "id": "f8dae9a6-c71a-4098-9622-89fc221e0cec",
+      "name": "B3: Fetch Support Tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        208,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const tickets = $input.all().map(i => i.json);\nconst latest50 = tickets.slice(0, 50);\nconst summary = latest50.map(t =>\n  `[${t.priority.toUpperCase()}] ${t.subject} (${t.category}, ${t.status}): ${t.description.substring(0, 120)}...`\n).join('\\n');\n\nreturn [{ json: { tickets_text: summary, ticket_count: latest50.length, raw_tickets: latest50 } }];"
+      },
+      "id": "04bec2e7-e2d2-434b-9fb7-6aa93734a24b",
+      "name": "B3: Prepare Ticket Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ticketsText = $('B3: Prepare Ticket Text').first().json.tickets_text;\n\nconst response = await this.helpers.httpRequest({\n  method: 'POST',\n  url: 'https://api.openai.com/v1/chat/completions',\n  headers: {\n    'Authorization': 'Bearer YOUR_OPENAI_API_KEY',\n    'Content-Type': 'application/json'\n  },\n  body: {\n    model: 'gpt-4o',\n    max_tokens: 1000,\n    messages: [{\n      role: 'user',\n      content: 'Analyze these support tickets and return ONLY a JSON object (no markdown) with keys: sentiment_score (integer 1-10), sentiment_label (string), top_issue_categories (array of 3 strings), recurring_themes (array of strings), urgent_escalation_risks (array of strings), tam_recommendation (string), positive_signals (array of strings).\\n\\nTickets:\\n' + ticketsText\n    }]\n  },\n  json: true\n});\n\nconst text = response.choices[0].message.content;\nlet parsed;\ntry {\n  parsed = JSON.parse(text.replace(/```json|```/g, '').trim());\n} catch(e) {\n  parsed = { error: 'Parse failed', raw: text };\n}\nreturn [{ json: { section: 'support_analysis', ...parsed } }];"
+      },
+      "id": "fef67763-056e-41fe-aaa1-86352c95ea65",
+      "name": "B3: Claude — Analyze Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const metrics = $('B1: Fetch & Compute Metrics').first().json;\nconst payload = $('Parse & Structure Payload').first().json;\nconst objectives = payload.business_objectives;\n\nconst wins = [];\nconst congrats = [];\n\nfor (const obj of objectives) {\n  const actual = metrics[obj.key];\n  if (actual === undefined) continue;\n  const achieved = obj.direction === 'increase' ? actual >= obj.target_pct : actual <= obj.target_pct;\n  if (achieved) {\n    wins.push({\n      metric: obj.metric,\n      target: obj.target_pct + '%',\n      actual: actual + '%',\n      direction: obj.direction,\n      exceeded_by: obj.direction === 'increase'\n        ? (actual - obj.target_pct) + '%'\n        : (obj.target_pct - actual) + '%'\n    });\n    congrats.push(\n      `Your ${obj.metric} has reached ${actual}% — exceeding your ${obj.target_pct}% target. This is a strong indicator that your learning program is delivering real business impact.`\n    );\n  }\n}\n\nconst hasWins = wins.length > 0;\n\nreturn [{ json: {\n  section: 'positive_wins',\n  has_wins: hasWins,\n  win_count: wins.length,\n  wins,\n  congratulations_talking_points: congrats\n}}];"
+      },
+      "id": "07e83477-8277-40d2-83be-f4575a60f823",
+      "name": "B4: Compute Positive Wins",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $('Parse & Structure Payload').first().json;\n\nlet metrics = {};\nlet alerts = {};\nlet support = {};\nlet wins = {};\n\ntry { metrics = $('B1: Fetch & Compute Metrics').first().json; } catch(e) {}\ntry { alerts  = $('B2: Compute Red Alerts').first().json; } catch(e) {}\ntry { support = $('B3: Claude — Analyze Tickets').first().json; } catch(e) {}\ntry { wins    = $('B4: Compute Positive Wins').first().json; } catch(e) {}\n\nreturn [{ json: {\n  client: payload.client.name,\n  tam_name: payload.tam_name || '',\n  lookback_days: payload.lookback_days,\n  business_objectives: payload.business_objectives,\n  alert_thresholds: payload.alert_thresholds,\n  report_email: payload.report_email,\n  triggered_at: payload.workflow_meta.triggered_at,\n  activity_metrics: metrics,\n  red_alerts: alerts,\n  support_analysis: support,\n  positive_wins: wins\n}}];"
+      },
+      "id": "1add664a-ed42-4db1-8604-cc73c430ac4c",
+      "name": "Merge All Branches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const merged = $input.first().json;\nconst m = merged.activity_metrics || {};\nconst objectives = merged.business_objectives || [];\nconst prov = m.provenance || {};\n\n// Two benchmark references per metric (sample numbers):\n// (1) average across this TAM's assigned accounts, (2) overall company average.\nconst BENCHMARKS = {\n  seat_utilisation_pct:      { assigned_accounts_avg: 68, company_avg: 72 },\n  training_completion_pct:   { assigned_accounts_avg: 58, company_avg: 63 },\n  monthly_active_users_pct:  { assigned_accounts_avg: 64, company_avg: 70 },\n  course_enrolment_pct:      { assigned_accounts_avg: 71, company_avg: 75 },\n  login_frequency_pct:       { assigned_accounts_avg: 60, company_avg: 66 },\n  api_error_rate_pct:        { assigned_accounts_avg: 4,  company_avg: 3 },\n  support_ticket_volume_pct: { assigned_accounts_avg: 22, company_avg: 18 },\n  onboarding_completion_pct: { assigned_accounts_avg: 80, company_avg: 85 },\n  certification_rate_pct:    { assigned_accounts_avg: 52, company_avg: 57 },\n  time_to_first_login_pct:   { assigned_accounts_avg: 45, company_avg: 50 }\n};\n\nconst scorecard = objectives.map(o => {\n  const actual = m[o.key];\n  const hasActual = actual !== undefined && actual !== null;\n  const bm = BENCHMARKS[o.key] || { assigned_accounts_avg: null, company_avg: null };\n  const onTrack = !hasActual ? null : (o.direction === 'increase' ? actual >= o.target_pct : actual <= o.target_pct);\n  const gap = hasActual ? Math.round((o.direction === 'increase' ? (actual - o.target_pct) : (o.target_pct - actual)) * 10) / 10 : null;\n  const delta = (ref) => (hasActual && ref != null) ? Math.round((actual - ref) * 10) / 10 : null;\n  return {\n    metric: o.metric,\n    key: o.key,\n    actual: hasActual ? actual : null,\n    target: o.target_pct,\n    direction: o.direction,\n    status: onTrack === null ? 'no data' : (onTrack ? 'on track' : 'off track'),\n    gap,\n    provenance: prov[o.key] || 'Derived from Docebo activity data for this account.',\n    benchmark_assigned: bm.assigned_accounts_avg,\n    benchmark_company: bm.company_avg,\n    vs_assigned: delta(bm.assigned_accounts_avg),\n    vs_company: delta(bm.company_avg)\n  };\n});\n\n// ---- Engagement radar: account actual vs benchmarks across fixed engagement axes ----\nconst RADAR_AXES = [\n  { key: 'seat_utilisation_pct',     label: 'Seat utilisation' },\n  { key: 'training_completion_pct',  label: 'Completion' },\n  { key: 'monthly_active_users_pct', label: 'Monthly active' },\n  { key: 'course_enrolment_pct',     label: 'Enrolment' },\n  { key: 'login_frequency_pct',      label: 'Login frequency' },\n  { key: 'certification_rate_pct',   label: 'Certification' }\n];\nconst engagement_radar = RADAR_AXES.map(ax => ({\n  key: ax.key,\n  label: ax.label,\n  actual: m[ax.key] != null ? m[ax.key] : 0,\n  assigned_avg: (BENCHMARKS[ax.key] || {}).assigned_accounts_avg != null ? BENCHMARKS[ax.key].assigned_accounts_avg : 0,\n  company_avg: (BENCHMARKS[ax.key] || {}).company_avg != null ? BENCHMARKS[ax.key].company_avg : 0\n}));\n\n// ---- Account details (fabricated sample metadata per account) ----\nconst ACCOUNTS_META = {\n  'Acme Corp':            { account_rep: 'Dana Whitfield', plan: 'Enterprise',  billing_mrr: '$18,500', contract_start: '2024-02-01', contract_end: '2026-01-31', region: 'North America' },\n  'Globex Corporation':   { account_rep: 'Tom Halloran',   plan: 'Enterprise',  billing_mrr: '$24,200', contract_start: '2023-11-15', contract_end: '2025-11-14', region: 'EMEA' },\n  'Initech':              { account_rep: 'Rachel Okoye',    plan: 'Growth',      billing_mrr: '$9,800',  contract_start: '2024-06-01', contract_end: '2026-05-31', region: 'North America' },\n  'Umbrella Inc':         { account_rep: 'Marco Bianchi',   plan: 'Enterprise',  billing_mrr: '$31,000', contract_start: '2023-04-01', contract_end: '2026-03-31', region: 'APAC' },\n  'Soylent Industries':   { account_rep: 'Priya Raman',     plan: 'Growth',      billing_mrr: '$12,400', contract_start: '2024-09-01', contract_end: '2025-08-31', region: 'North America' },\n  'Stark Industries':     { account_rep: 'Leah Kowalski',   plan: 'Enterprise+', billing_mrr: '$44,750', contract_start: '2022-12-01', contract_end: '2025-11-30', region: 'EMEA' }\n};\nconst meta = ACCOUNTS_META[merged.client] || { account_rep: 'Unassigned', plan: 'Standard', billing_mrr: '—', contract_start: '—', contract_end: '—', region: '—' };\nconst account_details = {\n  account_name: merged.client,\n  tam: merged.tam_name || '—',\n  account_rep: meta.account_rep,\n  status: 'Active',\n  plan: meta.plan,\n  region: meta.region,\n  seats: m.total_licensed_seats != null ? m.total_licensed_seats : null,\n  active_users: m.active_users != null ? m.active_users : null,\n  billing_mrr: meta.billing_mrr,\n  contract_start: meta.contract_start,\n  contract_end: meta.contract_end\n};\n\nreturn [{ json: { ...merged, objectives_scorecard: scorecard, per_branch: m.per_branch || [], engagement_radar, account_details } }];"
+      },
+      "id": "a1b2c3d4-0004-4004-8004-000000000004",
+      "name": "Build Objective Scorecard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst sc = d.objectives_scorecard || [];\n\nconst scText = sc.map(o =>\n  `- ${o.metric} [key=${o.key}]: actual ${o.actual != null ? o.actual : 'N/A'}%, target ${o.target}% (${o.direction}) -> ${o.status}. Benchmarks: your-accounts ${o.benchmark_assigned}%, company ${o.benchmark_company}%. Provenance: ${o.provenance}`\n).join('\\n');\n\nconst prompt = `You are a Senior Technical Account Manager at Docebo preparing for a client call with ${d.client}.\\nUse ONLY the data provided below. Be specific and tie everything to the selected objectives.\\nReturn ONLY a JSON object (no markdown), with EXACTLY this shape:\\n{\\n \"account_health\": \"CRITICAL | AT-RISK | HEALTHY\",\\n \"headline\": \"one sentence overall status\",\\n \"executive_summary\": \"3-4 sentences tying directly to the selected objectives\",\\n \"objectives\": [ { \"key\": \"<metric key>\", \"talking_point\": \"actual vs target framed for the client\", \"probe_questions\": [\"1-2 sharp questions to dig into the data on the call\"], \"benchmark_commentary\": \"how the actual compares to the assigned-accounts and company benchmarks\" } ],\\n \"call_agenda\": [\"item 1\",\"item 2\",\"item 3\"],\\n \"risks_summary\": \"tie to red flags + support\",\\n \"wins_summary\": \"what to celebrate\"\\n}\\nInclude one objectives[] entry for EVERY selected objective, keyed by its exact key.\\n\\nSELECTED OBJECTIVES + DATA:\\n${scText}\\n\\nOVERALL RISK: ${d.red_alerts?.overall_risk ?? 'healthy'} (${d.red_alerts?.alert_count ?? 0} alerts)\\nRED FLAGS: ${JSON.stringify(d.red_alerts?.flags ?? [])}\\nSUPPORT: sentiment ${d.support_analysis?.sentiment_score ?? 'N/A'}/10 (${d.support_analysis?.sentiment_label ?? ''}); top issues ${JSON.stringify(d.support_analysis?.top_issue_categories ?? [])}; recommendation: ${d.support_analysis?.tam_recommendation ?? 'N/A'}\\nWINS: ${JSON.stringify(d.positive_wins?.wins ?? [])}\\nPER-BRANCH USAGE: ${JSON.stringify(d.per_branch ?? [])}`;\n\nconst response = await this.helpers.httpRequest({\n  method: 'POST',\n  url: 'https://api.openai.com/v1/chat/completions',\n  headers: {\n    'Authorization': 'Bearer YOUR_OPENAI_API_KEY',\n    'Content-Type': 'application/json'\n  },\n  body: {\n    model: 'gpt-4o',\n    max_tokens: 1800,\n    messages: [{ role: 'user', content: prompt }]\n  },\n  json: true\n});\n\nlet synthesis;\nconst text = response.choices[0].message.content;\ntry {\n  synthesis = JSON.parse(text.replace(/```json|```/g, '').trim());\n} catch (e) {\n  synthesis = {\n    account_health: (d.red_alerts?.overall_risk || 'healthy').toUpperCase(),\n    headline: '',\n    executive_summary: text,\n    objectives: [],\n    call_agenda: [],\n    risks_summary: '',\n    wins_summary: ''\n  };\n}\n\nconst briefText = [\n  synthesis.headline,\n  '',\n  synthesis.executive_summary,\n  '',\n  'Call agenda:',\n  ...(synthesis.call_agenda || []).map((x, i) => `${i + 1}. ${x}`)\n].filter(x => x !== undefined).join('\\n');\n\nreturn [{ json: { ...d, synthesis, tam_briefing: briefText } }];"
+      },
+      "id": "2cfb676f-50f4-46d6-850b-4fa63d430c2c",
+      "name": "Claude: Generate TAM Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nreturn [{ json: d }];"
+      },
+      "id": "f2975d89-1c33-49ff-b1b6-295834a679bb",
+      "name": "Attach Briefing to Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a1b2c3d4-0001-4001-8001-000000000001",
+      "name": "Respond: Dashboard JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        1152
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst m = d.activity_metrics;\nconst a = d.red_alerts;\nconst s = d.support_analysis;\nconst w = d.positive_wins;\n\nconst rows = [\n  ['TAM Pre-Call Report', '', '', '', '', '', '', ''],\n  ['Client', d.client, 'Run date', d.triggered_at.split('T')[0], 'Lookback', d.lookback_days + ' days', '', ''],\n  ['', '', '', '', '', '', '', ''],\n  ['ACTIVITY METRICS', '', '', '', '', '', '', ''],\n  ['Metric', 'Value', 'Threshold', 'Status', '', '', '', ''],\n  ['Seat utilisation', m.seat_utilisation_pct + '%', d.alert_thresholds.seat_utilisation_red_below + '%', m.seat_utilisation_pct < d.alert_thresholds.seat_utilisation_red_below ? 'AT RISK' : 'OK', '', '', '', ''],\n  ['Training completion', m.training_completion_pct + '%', d.alert_thresholds.completion_rate_red_below + '%', m.training_completion_pct < d.alert_thresholds.completion_rate_red_below ? 'AT RISK' : 'OK', '', '', '', ''],\n  ['API error rate', m.api_error_rate_pct + '%', d.alert_thresholds.api_error_rate_red_above + '%', m.api_error_rate_pct > d.alert_thresholds.api_error_rate_red_above ? 'AT RISK' : 'OK', '', '', '', ''],\n  ['Active users', m.active_users, 'of', m.total_licensed_seats, 'licensed', '', '', ''],\n  ['Avg API response', m.avg_api_response_ms + 'ms', '', '', '', '', '', ''],\n  ['', '', '', '', '', '', '', ''],\n  ['RED ALERTS', '', '', '', '', '', '', ''],\n  ['Overall risk', a.overall_risk.toUpperCase(), 'Alert count', a.alert_count, '', '', '', ''],\n  ...( a.flags || []).map(f => ['  FLAG', f.flag, 'Severity', f.severity, 'Value', f.value, 'vs', f.threshold]),\n  ['', '', '', '', '', '', '', ''],\n  ['SUPPORT ANALYSIS', '', '', '', '', '', '', ''],\n  ['Sentiment score', s.sentiment_score + '/10', 'Label', s.sentiment_label, '', '', '', ''],\n  ['Top issues', (s.top_issue_categories || []).join(' | '), '', '', '', '', '', ''],\n  ['TAM recommendation', s.tam_recommendation || '', '', '', '', '', '', ''],\n  ['', '', '', '', '', '', '', ''],\n  ['POSITIVE WINS', '', '', '', '', '', '', ''],\n  ['Wins count', w.win_count, '', '', '', '', '', ''],\n  ...(w.wins || []).map(win => ['  WIN', win.metric, 'Target', win.target, 'Actual', win.actual, 'Exceeded by', win.exceeded_by]),\n  ['', '', '', '', '', '', '', ''],\n  ['BUSINESS OBJECTIVES', '', '', '', '', '', '', ''],\n  ['Metric', 'Key', 'Target %', 'Direction', 'Operator', '', '', ''],\n  ...(d.business_objectives || []).map(o => [o.metric, o.key, o.target_pct + '%', o.direction, o.query_operator, '', '', ''])\n];\n\nreturn rows.map(row => ({ json: { row } }));"
+      },
+      "id": "971e3fb8-f490-4c89-8381-8f2f3e18646c",
+      "name": "Build CSV Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "csv"
+      },
+      "id": "80e948cc-0701-4475-89cd-28be701d75ba",
+      "name": "Output: Write CSV (Tableau-ready)",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        2448,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-email-1",
+              "leftValue": "={{ $json.report_email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4002-8002-000000000002",
+      "name": "Has Report Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst a = d.red_alerts || {};\nconst s = d.support_analysis || {};\nconst w = d.positive_wins || {};\nconst sc = d.objectives_scorecard || [];\nconst syn = d.synthesis || {};\nconst synByKey = {};\n(syn.objectives || []).forEach(o => { synByKey[o.key] = o; });\n\nconst esc = (x) => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst health = (syn.account_health || a.overall_risk || 'HEALTHY').toString().toUpperCase();\nconst isCrit = health.indexOf('CRIT') === 0;\nconst isWarn = health.indexOf('AT') === 0;\nconst hBg = isCrit ? '#FDECEC' : isWarn ? '#FFF6E6' : '#EAF5EC';\nconst hFg = isCrit ? '#B42318' : isWarn ? '#B25E09' : '#1E7A46';\n\nconst deltaTxt = (v) => v == null ? '' : (v >= 0 ? '+' + v : '' + v);\n\nconst objCards = sc.map(o => {\n  const aj = synByKey[o.key] || {};\n  const ok = o.status === 'on track';\n  const pill = o.status === 'no data' ? '#707070' : (ok ? '#1E7A46' : '#B42318');\n  const probes = (aj.probe_questions || []).map(q => `<li style=\"margin:2px 0\">${esc(q)}</li>`).join('');\n  return `<div style=\"border:1px solid #E4E6E5;border-radius:10px;padding:16px;margin:10px 0\">\n    <div style=\"display:flex;justify-content:space-between;align-items:baseline\">\n      <strong style=\"color:#212721;font-size:15px\">${esc(o.metric)}</strong>\n      <span style=\"color:${pill};font-size:12px;font-weight:600;text-transform:uppercase\">${esc(o.status)}</span>\n    </div>\n    <div style=\"font-size:13px;color:#212721;margin-top:6px\">Actual <strong>${o.actual != null ? o.actual + '%' : 'N/A'}</strong> vs target ${o.target}% (${esc(o.direction)})</div>\n    <div style=\"font-size:12px;color:#707070;margin-top:6px\">Benchmark — your accounts ${o.benchmark_assigned != null ? o.benchmark_assigned + '%' : '—'} (${deltaTxt(o.vs_assigned)}) · company ${o.benchmark_company != null ? o.benchmark_company + '%' : '—'} (${deltaTxt(o.vs_company)})</div>\n    ${aj.benchmark_commentary ? `<div style=\"font-size:12px;color:#707070;margin-top:4px\">${esc(aj.benchmark_commentary)}</div>` : ''}\n    ${aj.talking_point ? `<div style=\"font-size:13px;color:#212721;margin-top:8px\"><strong>Talking point:</strong> ${esc(aj.talking_point)}</div>` : ''}\n    <div style=\"font-size:11px;color:#9098A0;margin-top:8px\">Provenance: ${esc(o.provenance)}</div>\n    ${probes ? `<div style=\"font-size:12px;color:#707070;margin-top:6px\"><strong>Probe:</strong><ul style=\"margin:4px 0 0 18px;padding:0\">${probes}</ul></div>` : ''}\n  </div>`;\n}).join('') || '<p style=\"color:#707070;font-size:13px\">No objectives selected.</p>';\n\nconst agenda = (syn.call_agenda || []).map((x, i) => `<li style=\"margin:3px 0\">${esc(x)}</li>`).join('');\nconst flagsHtml = (a.flags || []).map(f => `<div style=\"border-left:3px solid #B42318;background:#FDECEC;padding:10px 14px;margin:8px 0;border-radius:6px\"><strong style=\"color:#B42318\">${esc(f.flag)}</strong><br><span style=\"font-size:13px;color:#212721\">${esc(f.detail || '')}</span><br><span style=\"font-size:12px;color:#707070\">${esc(f.value)} vs threshold ${esc(f.threshold)}</span></div>`).join('') || '<p style=\"color:#707070;font-size:13px\">No red flags this period.</p>';\nconst issues = (s.top_issue_categories || []).join(' · ') || 'N/A';\n\nconst html = `<!DOCTYPE html><html><body style=\"margin:0;background:#F6F8FA;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif\">\n<div style=\"max-width:680px;margin:0 auto;padding:24px\">\n  <div style=\"background:#FFFFFF;border:1px solid #E4E6E5;border-radius:12px;overflow:hidden\">\n    <div style=\"padding:24px 28px;border-bottom:1px solid #E4E6E5\">\n      <div style=\"color:#0068D9;font-size:12px;font-weight:700;letter-spacing:.04em\">Docebo · TAM Pre-Call Intelligence</div>\n      <div style=\"color:#212721;font-size:22px;font-weight:700;margin-top:6px\">${esc(d.client)} — Pre-Call Briefing</div>\n      <div style=\"color:#707070;font-size:13px;margin-top:4px\">${d.tam_name ? 'TAM: ' + esc(d.tam_name) + ' · ' : ''}Last ${esc(d.lookback_days)} days</div>\n    </div>\n    <div style=\"padding:24px 28px\">\n      <div style=\"background:${hBg};color:${hFg};border-radius:8px;padding:12px 16px;font-weight:600;margin-bottom:18px\">Account health: ${esc(health)} &nbsp;·&nbsp; ${a.alert_count || 0} alerts &nbsp;·&nbsp; Sentiment ${s.sentiment_score != null ? s.sentiment_score : 'N/A'}/10</div>\n      ${syn.executive_summary ? `<p style=\"font-size:14px;line-height:1.7;color:#212721;margin:0 0 18px\">${esc(syn.executive_summary)}</p>` : ''}\n      <h3 style=\"font-size:13px;color:#0068D9;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 4px\">Objectives</h3>\n      ${objCards}\n      ${agenda ? `<h3 style=\"font-size:13px;color:#0068D9;text-transform:uppercase;letter-spacing:.04em;margin:22px 0 4px\">Call agenda</h3><ol style=\"margin:0 0 0 18px;padding:0;color:#212721;font-size:13px\">${agenda}</ol>` : ''}\n      <h3 style=\"font-size:13px;color:#0068D9;text-transform:uppercase;letter-spacing:.04em;margin:22px 0 4px\">Red flags</h3>\n      ${flagsHtml}\n      <h3 style=\"font-size:13px;color:#0068D9;text-transform:uppercase;letter-spacing:.04em;margin:22px 0 4px\">Support sentiment</h3>\n      <p style=\"font-size:13px;color:#212721;margin:0 0 4px\">Score ${s.sentiment_score != null ? s.sentiment_score : 'N/A'}/10 (${esc(s.sentiment_label || 'N/A')}) · Top issues: ${esc(issues)}</p>\n      <p style=\"font-size:13px;color:#212721;margin:0\"><strong>Recommendation:</strong> ${esc(s.tam_recommendation || 'N/A')}</p>\n      <p style=\"color:#9098A0;font-size:11px;margin-top:24px\">Generated by the TAM Pre-Call Intelligence workflow · n8n</p>\n    </div>\n  </div>\n</div></body></html>`;\n\nreturn [{ json: { ...d, email_html: html } }];"
+      },
+      "id": "a1b2c3d4-0003-4003-8003-000000000003",
+      "name": "Build Email HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2448,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.report_email }}",
+        "subject": "=Pre-Call Brief: {{ $json.client }} — {{ ($json.red_alerts.overall_risk || 'healthy').toUpperCase() }}",
+        "message": "={{ $json.email_html }}",
+        "options": {}
+      },
+      "id": "60160119-cc9f-4fd6-9a09-46607798e8a4",
+      "name": "Output: Send Email Digest",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2672,
+        1280
+      ],
+      "webhookId": "44d314a8-e1d9-4f02-8bf1-9f891987c31c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "mOJAwHdpLqANnkbX",
+          "name": "Gmail account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook: TAM Form": {
+      "main": [
+        [
+          {
+            "node": "Parse & Structure Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Structure Payload": {
+      "main": [
+        [
+          {
+            "node": "B1: Fetch & Compute Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B1: Fetch & Compute Metrics": {
+      "main": [
+        [
+          {
+            "node": "B2: Compute Red Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B2: Compute Red Alerts": {
+      "main": [
+        [
+          {
+            "node": "B3: Fetch Support Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3: Fetch Support Tickets": {
+      "main": [
+        [
+          {
+            "node": "B3: Prepare Ticket Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3: Prepare Ticket Text": {
+      "main": [
+        [
+          {
+            "node": "B3: Claude — Analyze Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B3: Claude — Analyze Tickets": {
+      "main": [
+        [
+          {
+            "node": "B4: Compute Positive Wins",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "B4: Compute Positive Wins": {
+      "main": [
+        [
+          {
+            "node": "Merge All Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Branches": {
+      "main": [
+        [
+          {
+            "node": "Build Objective Scorecard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Objective Scorecard": {
+      "main": [
+        [
+          {
+            "node": "Claude: Generate TAM Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: Generate TAM Briefing": {
+      "main": [
+        [
+          {
+            "node": "Attach Briefing to Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Briefing to Payload": {
+      "main": [
+        [
+          {
+            "node": "Respond: Dashboard JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond: Dashboard JSON": {
+      "main": [
+        [
+          {
+            "node": "Build CSV Rows",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Has Report Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build CSV Rows": {
+      "main": [
+        [
+          {
+            "node": "Output: Write CSV (Tableau-ready)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Report Email?": {
+      "main": [
+        [
+          {
+            "node": "Build Email HTML",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Email HTML": {
+      "main": [
+        [
+          {
+            "node": "Output: Send Email Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c0de0002-aaaa-bbbb-cccc-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ce5b67437c7c7a0bed753cd892d628abfffcdf95394a00aee4ac67d43e819091"
+  },
+  "id": "tamPreCallV2wf01",
+  "tags": [
+    {
+      "updatedAt": "2026-06-03T21:26:48.806Z",
+      "createdAt": "2026-06-03T21:26:48.806Z",
+      "id": "YrZH6orfOUebFpNn",
+      "name": "Docebo"
+    },
+    {
+      "updatedAt": "2026-06-03T21:26:48.814Z",
+      "createdAt": "2026-06-03T21:26:48.814Z",
+      "id": "lPzYcHr3r7yMefpt",
+      "name": "TAM"
+    }
+  ]
+}
